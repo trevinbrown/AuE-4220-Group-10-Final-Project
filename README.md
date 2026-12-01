@@ -11,9 +11,7 @@ Arduino-based automotive electronics integration project: ultrasonic distance se
 | `Documentation/REPORT_OUTLINE.md` | Individual report structure from the supplied templates |
 | `Project_1/Part_1_1/ultrasound1/ultrasound1.ino` | Matt Fielden's **original** single-sensor example, unchanged |
 | `Project_1/Part_1_2/README.md` | Multi-sensor fusion work area |
-| `Project_2/starter/newbasecode/newbasecode.ino` | Matt Fielden's **original** RC vehicle-control example, unchanged |
-| `Project_2/ACC/README.md` | Adaptive cruise control work area |
-| `Project_2/Lane_Keeping/README.md` | Lane-keeping work area |
+| `Project_2/Project_2.ino` | Current combined lane-centering and adaptive-throttle Arduino sketch |
 
 ## Project scope
 
@@ -27,7 +25,7 @@ Arduino-based automotive electronics integration project: ultrasonic distance se
 
 1. Open this repository in Codex.
 2. Ask it to read `PROJECT_CONTEXT.md` and `Documentation/REQUIREMENTS.md` first.
-3. Work from copies/new sketches; **do not overwrite the two instructor/team starter originals.**
+3. Keep the original Project 1 example unchanged; Project 2's previous folders have been replaced by the current sketch at the user's request.
 4. Record calibration measurements, Kalman noise assumptions, convergence criteria and testing outcomes so results can be defended in the individual report.
 
 ## Source provenance
@@ -39,4 +37,4 @@ Arduino-based automotive electronics integration project: ultrasonic distance se
 
 ## Status
 
-Repository initialized with requirements and **unaltered examples** only. No calibrated, tested, or complete Project 1.1, 1.2, or Project 2 solution has been committed.
+Project 1 sensor calibration and filtering work and the current Project 2 controller sketch are committed. Project 2 behavior remains subject to hardware testing and tuning.
