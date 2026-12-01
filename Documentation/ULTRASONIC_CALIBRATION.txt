@@ -1,0 +1,127 @@
+AuE 4220 - PROJECT 1 ULTRASONIC SENSOR CALIBRATION
+Group 10 - Four HC-SR04 Sensors
+Recorded in Electronics Integration Project Google Sheet
+Source: https://docs.google.com/spreadsheets/d/1lwCq3oNmcevDBeQmhZQtxPtjfS9uA5QzH9XyURCqsaU/edit
+Compiled: 2026-12-01
+
+PURPOSE AND UNITS
+-----------------
+Experimental time-of-flight calibration for each ultrasonic sensor,
+for use in Project 1.2 sensor fusion and Project 2 vehicle control.
+
+  d_mm = a * t_us + b
+  t_us = ultrasonic round-trip ECHO pulse duration in microseconds
+  d_mm = estimated distance in millimeters
+  a = calibration slope (mm/us)
+  b = calibration intercept (mm)
+  Echo-time sample variance is in us^2.
+  Converted distance variance = a^2 * echo-time variance (mm^2).
+
+The fit is ordinary unweighted least squares on six calibration points
+per sensor: 200, 300, 500, 750, 1000, 1500 mm.
+R^2 and errors below are calculated ON THESE FITTING POINTS.
+They are not independent validation measurements.
+The calibration program attempted 100 readings per distance; counts of
+valid/failed echoes and min/max echo times are not recorded in this sheet.
+
+BEST-FIT PARAMETERS
+-------------------
+Sensor    Slope a (mm/us)    Intercept b (mm)    R^2        MAE (mm)   Max abs residual (mm)
+Front 1   0.175599522        +0.535558         0.999917   3.58       7.42
+Front 2   0.175191808        +10.500271        0.999675   7.42       11.33
+Left      0.177702365        -9.375126         0.999921   3.31       7.19
+Right     0.170757795        +18.221966        0.999555   7.34       18.93
+
+CALIBRATION EQUATIONS (distance in mm, echo time in us)
+----------------------------------------------------
+Front 1: d_mm = 0.175599522 * t_us + 0.535558
+Front 2: d_mm = 0.175191808 * t_us + 10.500271
+Left: d_mm = 0.177702365 * t_us - 9.375126
+Right: d_mm = 0.170757795 * t_us + 18.221966
+
+ORIGINAL CALIBRATION MEASUREMENTS
+---------------------------------
+The "measured" column is the original uncalibrated reading recorded
+in the spreadsheet. The final calibrated distance uses the equation above.
+
+Front 1 (TRIG D13 / ECHO D12)
+Actual mm | Measured mm | Mean echo us | Echo variance us^2 | Fit residual mm | Estimated noise SD mm
+      200 |      198.05 |      1154.79 |             120.53 |            3.32 |                  1.93
+      300 |      289.14 |      1686.03 |             237.48 |           -3.40 |                  2.71
+      500 |      484.91 |      2827.44 |             666.98 |           -2.97 |                  4.54
+      750 |      730.83 |      4261.37 |             721.59 |           -1.17 |                  4.72
+     1000 |      983.38 |      5733.98 |             724.96 |            7.42 |                  4.73
+     1500 |     1461.33 |      8520.89 |             722.71 |           -3.20 |                  4.72
+
+Front 2 (TRIG D2 / ECHO D3)
+Actual mm | Measured mm | Mean echo us | Echo variance us^2 | Fit residual mm | Estimated noise SD mm
+      200 |      191.21 |      1114.95 |             102.07 |            5.83 |                  1.77
+      300 |      291.46 |      1699.48 |             254.66 |            8.24 |                  2.80
+      500 |      468.48 |      2731.69 |             698.78 |          -10.93 |                  4.63
+      750 |      712.82 |      4156.40 |             723.96 |          -11.33 |                  4.71
+     1000 |      973.25 |      5674.94 |             802.70 |            4.70 |                  4.96
+     1500 |     1461.53 |      8522.05 |             765.73 |            3.49 |                  4.85
+
+Left (TRIG D4 / ECHO D5)
+Actual mm | Measured mm | Mean echo us | Echo variance us^2 | Fit residual mm | Estimated noise SD mm
+      200 |      202.02 |      1177.96 |             412.97 |           -0.05 |                  3.61
+      300 |      301.21 |      1756.35 |             343.10 |            2.73 |                  3.29
+      500 |      488.09 |      2845.98 |             681.13 |           -3.64 |                  4.64
+      750 |      728.91 |      4250.20 |             577.58 |           -4.10 |                  4.27
+     1000 |      981.08 |      5720.60 |             656.67 |            7.19 |                  4.55
+     1500 |     1454.64 |      8481.85 |             616.01 |           -2.13 |                  4.41
+
+Right (TRIG D7 / ECHO D8)
+Actual mm | Measured mm | Mean echo us | Echo variance us^2 | Fit residual mm | Estimated noise SD mm
+      200 |      184.89 |      1078.07 |              90.57 |            2.31 |                  1.63
+      300 |      291.91 |      1702.08 |             252.96 |            8.87 |                  2.72
+      500 |      486.51 |      2836.80 |             627.49 |            2.63 |                  4.28
+      750 |      715.95 |      4174.63 |             613.26 |          -18.93 |                  4.23
+     1000 |      982.94 |      5731.40 |             672.76 |           -3.10 |                  4.43
+     1500 |     1496.47 |      8725.80 |             636.90 |            8.22 |                  4.31
+
+ARDUINO IMPLEMENTATION
+----------------------
+Array indexing order: Front 1, Front 2, Left, Right
+Arduino pins:
+  TRIG = {13, 2, 4, 7}
+  ECHO = {12, 3, 5, 8}
+  LED  = 6
+  Steering servo signal = D10; ESC signal = D11 (Project 2).
+
+const float calibrationSlope[4] = {
+  0.175599522f, // Front 1
+  0.175191808f, // Front 2
+  0.177702365f, // Left
+  0.170757795f, // Right
+};
+const float calibrationOffset[4] = {
+  0.535558f, // Front 1
+  10.500271f, // Front 2
+  -9.375126f, // Left
+  18.221966f, // Right
+};
+
+// For sensor index 0..3, after obtaining echo duration in us:
+float distanceMM = calibrationSlope[sensor] * echoTimeUS
+                 + calibrationOffset[sensor];
+
+NOTES / LIMITATIONS
+-------------------
+- The 4 sensor calibration results supersede the earlier Front 1
+  preliminary regression (different measurement dataset).
+- Each sensor has its own slope and intercept: do not reuse the
+  Front 1 calibration for Front 2 or the side sensors.
+- For Project 1.1, printed variance is FILTERED TIME variance (us^2).
+- For Project 1.2, printed variance is FILTERED DISTANCE variance (mm^2).
+- Sample variance from a fixed target describes short-term noise, not
+  systematic error. Regression residuals may be larger than sample noise.
+- The user observed max echo times close to mean echo times in each run.
+  No min/max values were recorded in the spreadsheet, so this statement
+  is qualitative rather than independently verifiable here.
+- Separate validation at uncalibrated target distances and in the
+  installed vehicle geometry is recommended, especially if the sensor
+  angle/mounting differs from the bench calibration.
+- Current coefficients remain linked to the source Google Sheet; if
+  calibration data are changed, regenerate this text file and update
+  the sketches that use the coefficients.
