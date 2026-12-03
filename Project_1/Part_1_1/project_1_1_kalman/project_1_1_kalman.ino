@@ -13,18 +13,18 @@ const unsigned long ECHO_TIMEOUT_US = 12000;  // Covers the 1.5 m test range
 const unsigned long MIN_ECHO_US = 850;        // Outside the expected 0.2-1.5 m range
 const unsigned long MAX_ECHO_US = 9800;
 
-// Linear regression from the team's six calibration measurements (2026-11-23).
-const float MM_PER_US = 0.17287267f;
-const float OFFSET_MM = 8.40706f;
+// Updated Front 1 linear regression from six calibration points (2026-12-01).
+const float MM_PER_US = 0.175599522f;
+const float OFFSET_MM = 0.535558f;
 
-// Observed sample variances (microseconds squared) from calibration.
+// Observed sample variances (microseconds squared) from the same calibration.
 // Interpolate R by echo time instead of assuming constant noise at every distance.
 const byte N_CAL = 6;
 const float CAL_TIME_US[N_CAL] = {
-  1095.03f, 1717.03f, 2844.47f, 4252.21f, 5753.57f, 8630.47f
+  1154.79f, 1686.03f, 2827.44f, 4261.37f, 5733.98f, 8520.89f
 };
 const float CAL_R_US2[N_CAL] = {
-  32.37f, 22.29f, 75.48f, 82.92f, 292.29f, 170.80f
+  120.53f, 237.48f, 666.98f, 721.59f, 724.96f, 722.71f
 };
 
 // State x = filtered echo time [us]; P = uncertainty in x [us^2].
