@@ -1,3 +1,4 @@
+
 #include <Servo.h>
 
 Servo steering;
@@ -7,11 +8,8 @@ Servo esc;
 const bool DEBUG_NO_THROTTLE = false;
 
 // Ultrasonic pins
-const int front1Trig = 13;
-const int front1Echo = 12;
-
-const int front2Trig = 2;
-const int front2Echo = 3;
+const int frontTrig = 13;
+const int frontEcho = 12;
 
 const int leftTrig = 4;
 const int leftEcho = 5;
@@ -23,19 +21,23 @@ const int rightEcho = 8;
 const float STEER_KP = 3.5;
 
 const int STEER_CENTER = 1500;
-const int STEER_MIN = 1150;
-const int STEER_MAX = 1850;
+const int STEER_MIN = 1050;
+const int STEER_MAX = 1950;
 
-const float STEER_SMOOTHING = 0.70;
+const float STEER_SMOOTHING = 0.9;
 
 // Throttle settings
-const int FORWARD_MIN = 1575;
-const int FORWARD_MAX = 1650;
-const int REVERSE = 1410;
+const int FORWARD = 1600;
+const int HIGH_SPEED = 1650;
+const int REVERSE = 1430;
 const int NEUTRAL = 1500;
 
-const float SPEED_START_DISTANCE = 1000.0;
-const float SPEED_MAX_DISTANCE = 1500.0;
+// Distance thresholds (mm)
+const float SIDE_WALL_THRESHOLD = 370.0;
+const float HIGH_SPEED_DISTANCE = 900.0;
+const float EMERGENCY_FRONT_DISTANCE = 40.0;
+
+const float NO_ECHO_DISTANCE = 1000.0;
 
 float smoothSteering = 1500;
 
@@ -50,9 +52,9 @@ float readDistance(int trig, int echo, float slope, float offset) {
   delayMicroseconds(10);
   digitalWrite(trig, LOW);
 
-  unsigned long t = pulseIn(echo, HIGH, 14000UL);
+  unsigned long t = pulseIn(echo, HIGH, 10000UL);
 
-  if (t == 0) return -1;
+  if (t == 0) return NO_ECHO_DISTANCE;
 
   return t * slope + offset;
 }
@@ -60,11 +62,8 @@ float readDistance(int trig, int echo, float slope, float offset) {
 void setup() {
   Serial.begin(115200);
 
-  pinMode(front1Trig, OUTPUT);
-  pinMode(front1Echo, INPUT);
-
-  pinMode(front2Trig, OUTPUT);
-  pinMode(front2Echo, INPUT);
+  pinMode(frontTrig, OUTPUT);
+  pinMode(frontEcho, INPUT);
 
   pinMode(leftTrig, OUTPUT);
   pinMode(leftEcho, INPUT);
@@ -83,21 +82,13 @@ void setup() {
 
 void loop() {
 
-  // Read front sensor 1
-  float front1 = readDistance(
-    front1Trig, front1Echo,
+  // Read front sensor
+  float front = readDistance(
+    frontTrig, frontEcho,
     0.175599522, 0.535558
   );
 
-  delay(60);
-
-  // Read front sensor 2
-  float front2 = readDistance(
-    front2Trig, front2Echo,
-    0.175191808, 10.500271
-  );
-
-  delay(60);
+  delay(30);
 
   // Read left sensor
   float left = readDistance(
@@ -105,7 +96,7 @@ void loop() {
     0.177702365, -9.375126
   );
 
-  delay(60);
+  delay(30);
 
   // Read right sensor
   float right = readDistance(
@@ -113,20 +104,7 @@ void loop() {
     0.170757795, 18.221966
   );
 
-  // Calculate average front distance
-  float front = -1;
-
-  if (front1 > 0 && front2 > 0) {
-    front = (front1 + front2) / 2.0;
-  }
-  else if (front1 > 0) {
-    front = front1;
-  }
-  else if (front2 > 0) {
-    front = front2;
-  }
-
-  // Lane-centering steering controller
+  // Proportional lane-centering controller
   float targetSteering = STEER_CENTER;
 
   if (left > 0 && right > 0) {
@@ -135,11 +113,12 @@ void loop() {
     targetSteering = STEER_CENTER + STEER_KP * error;
   }
 
+  // Limit steering
   targetSteering = constrain(
     targetSteering, STEER_MIN, STEER_MAX
   );
 
-  // Smooth steering movement
+  // Smooth steering
   smoothSteering += STEER_SMOOTHING *
     (targetSteering - smoothSteering);
 
@@ -147,35 +126,40 @@ void loop() {
 
   steering.writeMicroseconds(steer);
 
-  // Adaptive throttle control
-  int throttle = NEUTRAL;
+  // Check if both side walls are close
+  bool bothWallsClose =
+    (left <= SIDE_WALL_THRESHOLD &&
+     right <= SIDE_WALL_THRESHOLD);
 
-  if (front > 0) {
+  // Throttle control
+  int throttle = FORWARD;
 
-    if (front < 250) {
+  if (front <= EMERGENCY_FRONT_DISTANCE) {
+    // Emergency reverse regardless of side walls
+    throttle = REVERSE;
+  }
+  else if (bothWallsClose) {
+
+    if (front < 350) {
       throttle = REVERSE;
     }
-    else if (front <= 350) {
+    else if (front <= 450) {
       throttle = NEUTRAL;
     }
-    else if (front <= SPEED_START_DISTANCE) {
-      throttle = FORWARD_MIN;
+    else if (front > HIGH_SPEED_DISTANCE) {
+      // High speed when both walls are close
+      throttle = HIGH_SPEED;
     }
     else {
-
-      // Linear throttle increase from 1000 to 1500 mm
-      float ratio =
-        (front - SPEED_START_DISTANCE) /
-        (SPEED_MAX_DISTANCE - SPEED_START_DISTANCE);
-
-      ratio = constrain(ratio, 0.0, 1.0);
-
-      throttle = FORWARD_MIN +
-        (int)((FORWARD_MAX - FORWARD_MIN) * ratio);
+      throttle = FORWARD;
     }
   }
+  else {
+    // Outside the narrow lane: normal forward speed
+    throttle = FORWARD;
+  }
 
-  // Disable throttle in debug mode
+  // Disable motor in debug mode
   if (DEBUG_NO_THROTTLE) {
     throttle = NEUTRAL;
   }
@@ -186,20 +170,17 @@ void loop() {
   if (millis() - lastPrint >= 1000UL) {
     lastPrint = millis();
 
-    Serial.print("Front 1: ");
-    Serial.print(front1, 0);
-
-    Serial.print(" | Front 2: ");
-    Serial.print(front2, 0);
-
-    Serial.print(" | Average: ");
+    Serial.print("Front: ");
     Serial.print(front, 0);
 
-    Serial.print(" | Left: ");
+    Serial.print(" mm | Left: ");
     Serial.print(left, 0);
 
-    Serial.print(" | Right: ");
+    Serial.print(" mm | Right: ");
     Serial.print(right, 0);
+
+    Serial.print(" mm | Walls Close: ");
+    Serial.print(bothWallsClose ? "YES" : "NO");
 
     Serial.print(" | Steering: ");
     Serial.print(steer);
@@ -208,5 +189,5 @@ void loop() {
     Serial.println(throttle);
   }
 
-  delay(60);
+  delay(30);
 }
